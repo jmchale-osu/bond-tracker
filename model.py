@@ -204,4 +204,12 @@ def main():
 
 
 if __name__ == "__main__":
+    import sys
+    if "--as-of" in sys.argv:
+        # Refit on the data exactly as it was on a past run: rebuild that ArcticDB snapshot
+        # into a scratch SQLite file and run the model there. data/bonds.db is not touched.
+        import store
+        as_of = sys.argv[sys.argv.index("--as-of") + 1]
+        db.DB_PATH = store.restore(as_of)
+        print(f"Model as of snapshot {store.snapshot_for(as_of)} ({db.DB_PATH})")
     main()

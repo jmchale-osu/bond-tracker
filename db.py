@@ -7,6 +7,7 @@ The bond tracker's database: SQLite at data/bonds.db.
 
 Run `python db.py` to see what's stored.
 """
+import os
 import sqlite3
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -14,7 +15,8 @@ from pathlib import Path
 # SEC asks every automated client to name itself (sec.gov/os/accessing-edgar-data)
 SEC_IDENTITY = "James McHale jtmchale912@gmail.com"
 
-DB_PATH = Path(__file__).resolve().parent / "data" / "bonds.db"
+# BOND_TRACKER_DB points the pipeline at another copy (store.py uses it to run on a snapshot)
+DB_PATH = Path(os.environ.get("BOND_TRACKER_DB") or Path(__file__).resolve().parent / "data" / "bonds.db")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS deals (

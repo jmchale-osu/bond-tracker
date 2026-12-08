@@ -11,6 +11,7 @@ data file and one script.
     method.html     Latest week, how it is measured, limits, how it is built
 """
 import json
+import os
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -19,7 +20,8 @@ import thesis
 from extras import CSS as EXTRAS_CSS
 
 HERE = Path(__file__).resolve().parent
-SITE = HERE / "site"
+# BOND_TRACKER_SITE writes the pages somewhere else (store.py export uses it)
+SITE = Path(os.environ.get("BOND_TRACKER_SITE") or HERE / "site")
 BUCKETS = ["1-3y", "3-5y", "5-7y", "7-10y", "10-15y", "15y+"]
 PAGES = [("index.html", "Thesis"), ("evidence.html", "Evidence"), ("model.html", "Model"),
          ("market.html", "Market"), ("deals.html", "Deals"), ("method.html", "Method")]

@@ -1,0 +1,4 @@
+# Local-only tools. The weekly pipeline (GitHub Actions) installs requirements.txt only.
+# pip install -r requirements.txt -r requirements-dev.txt
+arcticdb==7.2.0   # BSL 1.1 (free; local LMDB only): versioned history, store.py
+pandas==2.3.3     # BSD: needed by arcticdb

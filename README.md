@@ -41,6 +41,15 @@ Free to run: no API keys. Every source is public (SEC EDGAR, FRED, the Federal R
 and checked by hand: it finds 213, with coupon and maturity right on all of them and yield and
 price on 99%. `extract.py` and `agent.py` are the earlier LLM versions, kept for reference.
 
+## Versioned history (ArcticDB, local only)
+
+`store.py` keeps a dated, never-overwritten snapshot of every table in a local ArcticDB library
+(`data/arctic/`, gitignored, LMDB on disk, no cloud). After a Monday run, `git pull` then
+`python store.py sync`. Run `python store.py backfill-history` once to load every past weekly commit of `bonds.db`. Then:
+`python model.py --as-of 2026-11-24` refits on the data as it was; `python store.py export --as-of DATE --out DIR`
+rebuilds the site from a snapshot. Install with `pip install -r requirements-dev.txt`.
+Remove: delete `store.py`, `data/arctic/` and its line in `requirements-dev.txt` (the pipeline never imports it).
+
 ## Checks
 
 Every tranche is validated against its own arithmetic: benchmark yield plus spread

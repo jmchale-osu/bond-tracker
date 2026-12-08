@@ -64,6 +64,13 @@ scratch database, printing memory every 25 filings. Profile a month with
 `memray run -o /tmp/parse.bin profile_slice.py 2026-09`, then `memray flamegraph /tmp/parse.bin`; use `all` for every filing.
 Remove: delete `profile_slice.py` and memray's line in `requirements-dev.txt`.
 
+## Bond math cross-check (QuantLib, local only)
+
+`python crosscheck_quantlib.py --trade-date 2026-12-08` checks 50 fixed-seed bonds (short, long, callable) against
+QuantLib offline: `prospectus_deals.ytm()` vs QuantLib yield, term sheet price and yield vs QuantLib at issue, and
+QuantLib duration and convexity. It writes `report.md` and `crosscheck.csv` to `~/bond-tracker-crosscheck` and changes no stored number.
+Remove: delete `crosscheck_quantlib.py` and QuantLib's line in `requirements-dev.txt`.
+
 ## Checks
 
 Every tranche is validated against its own arithmetic: benchmark yield plus spread

@@ -268,7 +268,9 @@ def ratings(text):
 
 
 def parse(html):
-    rows = [r for r in rows_of(html) if len(r) > 1]
+    all_rows = rows_of(html)             # parse the HTML once; the page text below reuses it
+    page = re.sub(r"\s+", " ", " ".join(" ".join(r) for r in all_rows))
+    rows = [r for r in all_rows if len(r) > 1]
     tranches, deal, labels = [], {}, {}
     filled, state = {}, {"opener": None, "epoch": 0, "start": 0}
     seen = {}
@@ -356,7 +358,6 @@ def parse(html):
     # a tranche needs a maturity and one price term; stray values (fee tables, footnotes) have neither
     tranches = [t for t in tranches[:n] if t.get("maturity_date") and any(
         t.get(f) is not None for f in ("principal_usd", "coupon_pct", "yield_pct", "spread_bps"))]
-    page = re.sub(r"\s+", " ", " ".join(" ".join(r) for r in rows_of(html)))
     titles = {}
     for coupon, kind, year in TITLE.findall(page):
         titles.setdefault((round(float(coupon), 4), year), f"{float(coupon):.3f}% {kind.strip()} due {year}")

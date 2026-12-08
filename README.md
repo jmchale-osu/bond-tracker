@@ -57,6 +57,13 @@ Remove: delete `store.py`, `data/arctic/` and its line in `requirements-dev.txt`
 `--all` shows every bond, `--print` lists the flagged rows without a browser. Run `python store.py sync` first.
 Remove: delete `qa_dtale.py` and its line in `requirements-dev.txt`. The pipeline never imports it.
 
+## Memory profile (Memray, local only)
+
+`profile_slice.py` replays the backfill's read-and-save loop offline on term sheets already cached, into a
+scratch database, printing memory every 25 filings. Profile a month with
+`memray run -o /tmp/parse.bin profile_slice.py 2026-09`, then `memray flamegraph /tmp/parse.bin`; use `all` for every filing.
+Remove: delete `profile_slice.py` and memray's line in `requirements-dev.txt`.
+
 ## Checks
 
 Every tranche is validated against its own arithmetic: benchmark yield plus spread

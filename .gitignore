@@ -7,3 +7,5 @@ __pycache__/
 .DS_Store
 data/arctic/
 .venv-dev/
+memray-*.bin
+memray-flamegraph-*.html

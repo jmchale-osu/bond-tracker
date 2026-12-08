@@ -37,7 +37,7 @@ def collect(conn):
                COALESCE(d.trade_date, d.filing_date), d.url, d.bookrunners,
                d.ranking, d.guarantees, d.guarantor_note, d.change_of_control,
                d.change_of_control_price, d.coupon_step, d.coupon_step_note, d.sector, d.country,
-               m.fair_bps, m.residual_bps, t.currency, t.is_floating
+               m.fair_bps, m.residual_bps, t.currency, t.is_floating, d.parent_name
         FROM tranches t JOIN deals d ON d.accession = t.accession
         LEFT JOIN model_bonds m ON m.bond_key = t.bond_key
         WHERE COALESCE(d.trade_date, d.filing_date) IS NOT NULL
@@ -47,7 +47,7 @@ def collect(conn):
             "yield", "price", "grade", "bucket", "moodys", "sp", "check", "proceeds",
             "quote", "priced", "url", "banks",
             "rank", "guar", "guarnote", "coc", "cocpx", "step", "stepnote", "sector", "country",
-            "fair", "resid", "ccy", "frn"]
+            "fair", "resid", "ccy", "frn", "parent"]
     return [dict(zip(keys, r)) for r in rows]
 
 
@@ -267,6 +267,8 @@ line-height:1.4;padding:7px 10px;border-radius:7px;transform:translate(-50%,-125
 .stab th.n,.stab td.n{text-align:right}
 .stab tr.first td{border-top:1px solid var(--line)}
 .stab .nn{color:var(--ink3);font-size:12px}
+.via{font-size:11px;color:var(--ink3)}
+.why{font-size:11px;color:var(--ink3);border-bottom:1px dotted var(--ink3);cursor:help}
 .recap p{font-size:16px;line-height:1.65;color:var(--ink);margin:0 0 12px}
 .recap .stamp{font-size:12px;color:var(--ink3);border-top:1px solid var(--line);padding-top:10px;margin:14px 0 0}
 .steps{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}
@@ -335,7 +337,7 @@ function visible(){
     if(F.coc!=='all' && (b.coc?'yes':'no')!==F.coc) return false;
     if(F.guar!=='all' && (guaranteed(b.guar)?'yes':'no')!==F.guar) return false;
     if(F.sector!=='all' && (b.sector||'Unknown')!==F.sector) return false;
-    if(F.q && !((b.issuer||'')+' '+(b.title||'')+' '+(b.cusip||'')).toLowerCase().includes(F.q)) return false;
+    if(F.q && !((b.issuer||'')+' '+(b.parent||'')+' '+(b.title||'')+' '+(b.cusip||'')).toLowerCase().includes(F.q)) return false;
     return true;});
 }
 function wireFilters(){
@@ -556,6 +558,14 @@ function initModel(){
 }
 
 /* ---------- Deals page ---------- */
+function who(b){   // a finance subsidiary shows the parent behind it
+  return b.parent?`${esc(b.parent)}<br><span class="via">via ${esc(b.issuer)}</span>`:esc(b.issuer);
+}
+function why(b){   // why a bond has no spread vs index or vs model
+  if(b.ccy&&b.ccy!=='USD') return `<span class="why" title="${b.ccy} bond: its spread is to ${b.ccy==='EUR'?'German Bunds':b.ccy==='GBP'?'UK gilts':'local government bonds'}, not Treasuries, so it is not compared with the US dollar index or the model">${b.ccy}</span>`;
+  if(b.frn) return '<span class="why" title="Floating rate: its spread is to SOFR, not Treasuries, so it is not compared with the index or the model">FRN</span>';
+  return '';
+}
 function drawTable(rows){
   const cols=[['issuer','Issuer',''],['title','Tranche','hide-s'],['size','Size','n'],['coupon','Coupon','n hide-s'],
     ['spread','Spread','n'],['gap','vs index','n'],['resid','vs model','n hide-s'],['grade','Grade','hide-s'],['rank','Ranking','hide-s'],
@@ -567,9 +577,9 @@ function drawTable(rows){
     `<th class="${cls}" data-sort="${k}">${label}${sortKey===k?(sortDir>0?' ↑':' ↓'):''}</th>`).join('')+'</tr></thead><tbody>';
   sorted.slice(0,200).forEach(b=>{
     s+=`<tr class="row" data-key="${esc(b.key)}">
-      <td>${esc(b.issuer)}</td><td class="hide-s">${esc(b.title)}</td><td class="n">${money(b.size)}</td>
+      <td>${who(b)}</td><td class="hide-s">${esc(b.title)}</td><td class="n">${money(b.size)}</td>
       <td class="n hide-s">${b.coupon!=null?b.coupon+'%':/floating/i.test(b.title||'')?'<span title="Floating rate: coupon resets off SOFR">FRN</span>':''}</td><td class="n">${pm(b.spread)}</td>
-      <td class="n">${pm(b.gap)}</td><td class="n hide-s">${pm(b.resid)}</td><td class="hide-s">${b.grade||'<span title="The term sheet did not state ratings">n/s</span>'}</td>
+      <td class="n">${b.gap!=null?pm(b.gap):why(b)}</td><td class="n hide-s">${b.resid!=null?pm(b.resid):why(b)}</td><td class="hide-s">${b.grade||'<span title="The term sheet did not state ratings">n/s</span>'}</td>
       <td class="hide-s">${RSHORT[b.rank]||''}</td><td class="hide-s">${b.coc?'Yes':''}</td>
       <td class="hide-s">${plabel(b.proceeds)}</td><td class="n">${b.priced||''}</td></tr>`;});
   return s+'</tbody></table>'+(sorted.length>200?'<p class="note">Showing the first 200 of '+sorted.length+'.</p>':'');
@@ -588,7 +598,7 @@ function detailRow(b){
   const quote=b.quote?`<br><em>"${esc(b.quote)}"</em>`:'';
   const flag=b.check==='MISMATCH'?'<br><span class="flag">Pricing math did not reconcile: flagged, not discarded.</span>':'';
   const link=b.url?`<br><a href="${esc(b.url)}" target="_blank" rel="noopener">Source filing on EDGAR</a>`:'';
-  return `<tr class="detail"><td colspan="11">${bits}${structure}${quote}${flag}${link}</td></tr>`;
+  return `<tr class="detail"><td colspan="12">${bits}${structure}${quote}${flag}${link}</td></tr>`;
 }
 function initDeals(){
   render=()=>{
@@ -1034,6 +1044,9 @@ def method_page(bonds, checks, ranked):
     bond's is to Bunds.</td></tr>
     <tr><td>Macro</td><td><code>macro.py</code> pulls inflation, jobs and the fed funds target from FRED, Fed decision days from
     federalreserve.gov and CPI and jobs report dates from ALFRED.</td></tr>
+    <tr><td>Parents</td><td><code>parents.py</code> finds the company behind a finance subsidiary (American Medical
+    Systems Europe B.V. for Boston Scientific): an issuer that files no annual report of its own takes a co-registrant on
+    the same filing that does, or the guarantor its prospectus names. The Deals page shows the parent first.</td></tr>
     <tr><td>Recap</td><td><code>recap.py</code> writes the week's recap from the database by rules and the weekly run
     posts it as a GitHub issue, which emails anyone watching the repository.</td></tr>
     <tr><td>Publish</td><td><code>report.py</code> builds this site.</td></tr>

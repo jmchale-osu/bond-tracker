@@ -51,6 +51,7 @@ def main():
     run("proceeds.py")                  # use of proceeds, for deals missing it
     run("structure.py")                 # ranking, guarantees, CoC, coupon steps, for deals missing them
     run("issuer_info.py")               # sector and domicile from EDGAR
+    run("parents.py", optional=True)    # the parent company behind a finance subsidiary
     run("dedupe.py")                    # a deal filed twice counts once
     run("enrich.py")                    # spread vs index
     run("model.py")                     # fair value model, scored out of sample

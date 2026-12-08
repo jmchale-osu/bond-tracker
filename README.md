@@ -32,6 +32,7 @@ Free to run: no API keys. Every source is public (SEC EDGAR, FRED, the Federal R
 | Proceeds | `proceeds.py`, `rules.py` | Use of proceeds: named acquisition, named debt to repay, or general corporate purposes |
 | Enrich | `fred.py`, `enrich.py` | Index spreads and the Treasury curve from FRED; spread vs index for US dollar fixed rate bonds |
 | Macro | `macro.py` | Inflation, jobs, the fed funds target, Fed decision and CPI and jobs report dates |
+| Parents | `parents.py` | The company behind a finance subsidiary (AMS Europe B.V. → Boston Scientific): a co-registrant that files annual reports, or the named guarantor |
 | Clean | `dedupe.py` | A bond filed twice counts once (CUSIP, or issuer + coupon + maturity) |
 | Model | `model.py` | Ridge regression refit weekly on earlier deals only; scores each new bond out of sample |
 | Test | `thesis.py` | Matched comparisons (same issuer and day, else same rating and maturity), resampled by issuer |

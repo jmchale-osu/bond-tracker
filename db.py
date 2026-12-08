@@ -96,6 +96,10 @@ def connect():
     cols = {r[1] for r in conn.execute("PRAGMA table_info(tranches)")}
     if "currency" not in cols:
         conn.execute("ALTER TABLE tranches ADD COLUMN currency TEXT")
+    deal_cols = {r[1] for r in conn.execute("PRAGMA table_info(deals)")}
+    for name in ("parent_cik", "parent_name"):          # parents.py: the company behind a finance subsidiary
+        if name not in deal_cols:
+            conn.execute(f"ALTER TABLE deals ADD COLUMN {name} TEXT")
     return conn
 
 

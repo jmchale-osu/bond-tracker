@@ -156,6 +156,8 @@ line-height:1.4;padding:7px 10px;border-radius:7px;transform:translate(-50%,-125
 .stab th.n,.stab td.n{text-align:right}
 .stab tr.first td{border-top:1px solid var(--line)}
 .stab .nn{color:var(--ink3);font-size:12px}
+.recap p{font-size:16px;line-height:1.65;color:var(--ink);margin:0 0 12px}
+.recap .stamp{font-size:12px;color:var(--ink3);border-top:1px solid var(--line);padding-top:10px;margin:14px 0 0}
 .steps{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}
 .steps td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .steps td:first-child{font-weight:600;color:var(--ink);white-space:nowrap}

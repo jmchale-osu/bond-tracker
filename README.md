@@ -50,6 +50,13 @@ price on 99%. `extract.py` and `agent.py` are the earlier LLM versions, kept for
 rebuilds the site from a snapshot. Install with `pip install -r requirements-dev.txt`.
 Remove: delete `store.py`, `data/arctic/` and its line in `requirements-dev.txt` (the pipeline never imports it).
 
+## Outlier check (D-Tale, local only)
+
+`python qa_dtale.py` opens the bonds new in the latest snapshot in D-Tale at http://127.0.0.1:40000
+(localhost only), with z-scores and a `flags` column for coupon, maturity, yield, price and spread vs fair value.
+`--all` shows every bond, `--print` lists the flagged rows without a browser. Run `python store.py sync` first.
+Remove: delete `qa_dtale.py` and its line in `requirements-dev.txt`. The pipeline never imports it.
+
 ## Checks
 
 Every tranche is validated against its own arithmetic: benchmark yield plus spread

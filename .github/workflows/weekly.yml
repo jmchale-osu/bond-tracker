@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
   pages: write
   id-token: write
 
@@ -38,10 +39,27 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/bonds.db site
+          git add data/bonds.db site recap.md
           if git diff --cached --quiet; then echo "Nothing new this week"; exit 0; fi
           git commit -m "Weekly update $(date -u +%F)"
           git push
+
+      # GitHub emails new issues to everyone watching the repository, so this is the weekly email.
+      # One issue per week: a rerun the same week does not post again.
+      - name: Post the recap as an issue
+        continue-on-error: true       # an email problem must never stop the site from publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          week="$(cat recap_week.txt)"
+          title="$(cat recap_title.txt)"
+          if gh issue list --state all --limit 200 --json title --jq '.[].title' | grep -Fq "$week:"; then
+            echo "Already posted: $week"
+          else
+            cp recap.md body.md
+            printf '\ncc @%s\n' "${{ github.repository_owner }}" >> body.md
+            gh issue create --title "$title" --body-file body.md
+          fi
 
   deploy:
     needs: update

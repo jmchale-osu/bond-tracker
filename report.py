@@ -16,6 +16,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import db
+import recap as recap_mod
 import thesis
 from extras import CSS as EXTRAS_CSS
 
@@ -266,6 +267,8 @@ line-height:1.4;padding:7px 10px;border-radius:7px;transform:translate(-50%,-125
 .stab th.n,.stab td.n{text-align:right}
 .stab tr.first td{border-top:1px solid var(--line)}
 .stab .nn{color:var(--ink3);font-size:12px}
+.recap p{font-size:16px;line-height:1.65;color:var(--ink);margin:0 0 12px}
+.recap .stamp{font-size:12px;color:var(--ink3);border-top:1px solid var(--line);padding-top:10px;margin:14px 0 0}
 .steps{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}
 .steps td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .steps td:first-child{font-weight:600;color:var(--ink);white-space:nowrap}
@@ -785,7 +788,23 @@ def macro_tiles(m):
     return "".join(tiles)
 
 
-def market_page(bonds, checks, span, macro):
+def recap_section(r):
+    if not r:
+        return ""
+    paras = "".join(f"<p>{esc_html(p)}</p>" for p in r["paragraphs"])
+    return f"""
+  <h2 id="week">{esc_html(r["title"])}</h2>
+  <div class="panel recap">{paras}<p class="stamp">Written by <code>recap.py</code> from the filings and FRED,
+  by rules rather than a language model, so the same data always gives the same words. It is also posted
+  each Monday as an issue on the GitHub repository; watch the repository to get it by email.</p></div>"""
+
+
+def esc_html(x):
+    import html
+    return html.escape(str(x if x is not None else ""))
+
+
+def market_page(bonds, checks, span, macro, recap=None):
     checked = checks.get("OK", 0) + checks.get("MISMATCH", 0)
     body = f"""
 <header class="page col">
@@ -802,6 +821,7 @@ def market_page(bonds, checks, span, macro):
   </div>
 </header>
 <main class="wide">
+  {recap_section(recap)}
   <div class="controls">{fbtn('proceeds', 'all', 'Any use', True)}
     {fbtn('proceeds', 'acquisition', 'Acquisition')}{fbtn('proceeds', 'refinancing', 'Refinancing')}
     {fbtn('proceeds', 'other', 'Other')}{TENOR}<span id="weekchip"></span></div>
@@ -981,7 +1001,10 @@ def method_page(bonds, checks, ranked):
     <li>Index spreads are matched by rating category, not exact notch, and do not adjust for sector or call features.</li>
     <li>Covenants are not assigned at random: issuers offer protection when buyers ask for it, so a feature's
     premium partly reflects the kind of company that offers it.</li>
-    <li>Filings do not disclose order books, price talk or the new issue concession.</li>
+    <li>Filings do not disclose order books, price talk or the new issue concession. The true concession needs
+    the issuer's bonds already trading, and post-issue performance needs secondary prices. Both live in FINRA's
+    TRACE, whose free public data may not be collected by a program or republished, so the tracker leaves them out.
+    The fair value model's miss on each bond is the closest stand-in the filings allow.</li>
     <li>The timing test uses scheduled dates, not surprises: a CPI report that matches forecasts counts the same as one
     that shocks the market. Issuers also choose when to come, so the bonds priced on data days are not a random sample.</li>
     <li>{ranked} of {len(bonds)} tranches have a stated ranking. {checks.get('MISMATCH', 0)} failed the pricing
@@ -1011,14 +1034,21 @@ def method_page(bonds, checks, ranked):
     bond's is to Bunds.</td></tr>
     <tr><td>Macro</td><td><code>macro.py</code> pulls inflation, jobs and the fed funds target from FRED, Fed decision days from
     federalreserve.gov and CPI and jobs report dates from ALFRED.</td></tr>
-    <tr><td>Test</td><td><code>thesis.py</code> runs the matched comparisons and resampling behind the scorecard.</td></tr>
-    <tr><td>Model</td><td><code>model.py</code> fits the fair value regression each week on earlier deals only and scores
-    the new ones.</td></tr>
+    <tr><td>Recap</td><td><code>recap.py</code> writes the week's recap from the database by rules and the weekly run
+    posts it as a GitHub issue, which emails anyone watching the repository.</td></tr>
     <tr><td>Publish</td><td><code>report.py</code> builds this site.</td></tr>
   </table>
 </main>"""
     return shell("method.html", "method", "Method · New Issue Credit Tracker",
                  "How the new issue credit tracker reads SEC filings and tests its thesis.", body)
+
+
+def recap_of(conn):
+    try:
+        return recap_mod.compose(conn, recap_mod.last_full_week())
+    except Exception as e:
+        print(f"  recap skipped: {e}")
+        return None
 
 
 def build():
@@ -1052,7 +1082,7 @@ def build():
         "index.html": thesis_page(card, bonds),
         "evidence.html": evidence_page(card, bonds),
         "model.html": model_page(model),
-        "market.html": market_page(bonds, checks, span, macro),
+        "market.html": market_page(bonds, checks, span, macro, recap_of(conn)),
         "deals.html": deals_page(bonds),
         "method.html": method_page(bonds, checks, ranked),
     }

@@ -47,7 +47,7 @@
     The fair value model's miss on each bond is the closest stand-in the filings allow.</li>
     <li>The timing test uses scheduled dates, not surprises: a CPI report that matches forecasts counts the same as one
     that shocks the market. Issuers also choose when to come, so the bonds priced on data days are not a random sample.</li>
-    <li>2700 of 2715 tranches have a stated ranking. 61 failed the pricing
+    <li>2702 of 2717 tranches have a stated ranking. 61 failed the pricing
     math check and are flagged, not discarded.</li>
   </ul>
 
@@ -74,6 +74,9 @@
     bond's is to Bunds.</td></tr>
     <tr><td>Macro</td><td><code>macro.py</code> pulls inflation, jobs and the fed funds target from FRED, Fed decision days from
     federalreserve.gov and CPI and jobs report dates from ALFRED.</td></tr>
+    <tr><td>Parents</td><td><code>parents.py</code> finds the company behind a finance subsidiary (American Medical
+    Systems Europe B.V. for Boston Scientific): an issuer that files no annual report of its own takes a co-registrant on
+    the same filing that does, or the guarantor its prospectus names. The Deals page shows the parent first.</td></tr>
     <tr><td>Recap</td><td><code>recap.py</code> writes the week's recap from the database by rules and the weekly run
     posts it as a GitHub issue, which emails anyone watching the repository.</td></tr>
     <tr><td>Publish</td><td><code>report.py</code> builds this site.</td></tr>

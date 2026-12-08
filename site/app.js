@@ -52,7 +52,7 @@ function visible(){
     if(F.coc!=='all' && (b.coc?'yes':'no')!==F.coc) return false;
     if(F.guar!=='all' && (guaranteed(b.guar)?'yes':'no')!==F.guar) return false;
     if(F.sector!=='all' && (b.sector||'Unknown')!==F.sector) return false;
-    if(F.q && !((b.issuer||'')+' '+(b.title||'')+' '+(b.cusip||'')).toLowerCase().includes(F.q)) return false;
+    if(F.q && !((b.issuer||'')+' '+(b.parent||'')+' '+(b.title||'')+' '+(b.cusip||'')).toLowerCase().includes(F.q)) return false;
     return true;});
 }
 function wireFilters(){
@@ -273,6 +273,14 @@ function initModel(){
 }
 
 /* ---------- Deals page ---------- */
+function who(b){   // a finance subsidiary shows the parent behind it
+  return b.parent?`${esc(b.parent)}<br><span class="via">via ${esc(b.issuer)}</span>`:esc(b.issuer);
+}
+function why(b){   // why a bond has no spread vs index or vs model
+  if(b.ccy&&b.ccy!=='USD') return `<span class="why" title="${b.ccy} bond: its spread is to ${b.ccy==='EUR'?'German Bunds':b.ccy==='GBP'?'UK gilts':'local government bonds'}, not Treasuries, so it is not compared with the US dollar index or the model">${b.ccy}</span>`;
+  if(b.frn) return '<span class="why" title="Floating rate: its spread is to SOFR, not Treasuries, so it is not compared with the index or the model">FRN</span>';
+  return '';
+}
 function drawTable(rows){
   const cols=[['issuer','Issuer',''],['title','Tranche','hide-s'],['size','Size','n'],['coupon','Coupon','n hide-s'],
     ['spread','Spread','n'],['gap','vs index','n'],['resid','vs model','n hide-s'],['grade','Grade','hide-s'],['rank','Ranking','hide-s'],
@@ -284,9 +292,9 @@ function drawTable(rows){
     `<th class="${cls}" data-sort="${k}">${label}${sortKey===k?(sortDir>0?' ↑':' ↓'):''}</th>`).join('')+'</tr></thead><tbody>';
   sorted.slice(0,200).forEach(b=>{
     s+=`<tr class="row" data-key="${esc(b.key)}">
-      <td>${esc(b.issuer)}</td><td class="hide-s">${esc(b.title)}</td><td class="n">${money(b.size)}</td>
+      <td>${who(b)}</td><td class="hide-s">${esc(b.title)}</td><td class="n">${money(b.size)}</td>
       <td class="n hide-s">${b.coupon!=null?b.coupon+'%':/floating/i.test(b.title||'')?'<span title="Floating rate: coupon resets off SOFR">FRN</span>':''}</td><td class="n">${pm(b.spread)}</td>
-      <td class="n">${pm(b.gap)}</td><td class="n hide-s">${pm(b.resid)}</td><td class="hide-s">${b.grade||'<span title="The term sheet did not state ratings">n/s</span>'}</td>
+      <td class="n">${b.gap!=null?pm(b.gap):why(b)}</td><td class="n hide-s">${b.resid!=null?pm(b.resid):why(b)}</td><td class="hide-s">${b.grade||'<span title="The term sheet did not state ratings">n/s</span>'}</td>
       <td class="hide-s">${RSHORT[b.rank]||''}</td><td class="hide-s">${b.coc?'Yes':''}</td>
       <td class="hide-s">${plabel(b.proceeds)}</td><td class="n">${b.priced||''}</td></tr>`;});
   return s+'</tbody></table>'+(sorted.length>200?'<p class="note">Showing the first 200 of '+sorted.length+'.</p>':'');
@@ -305,7 +313,7 @@ function detailRow(b){
   const quote=b.quote?`<br><em>"${esc(b.quote)}"</em>`:'';
   const flag=b.check==='MISMATCH'?'<br><span class="flag">Pricing math did not reconcile: flagged, not discarded.</span>':'';
   const link=b.url?`<br><a href="${esc(b.url)}" target="_blank" rel="noopener">Source filing on EDGAR</a>`:'';
-  return `<tr class="detail"><td colspan="11">${bits}${structure}${quote}${flag}${link}</td></tr>`;
+  return `<tr class="detail"><td colspan="12">${bits}${structure}${quote}${flag}${link}</td></tr>`;
 }
 function initDeals(){
   render=()=>{

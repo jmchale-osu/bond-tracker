@@ -85,6 +85,12 @@ TRANCHE_FIELDS = [
     "rating_moodys", "rating_sp", "rating_fitch", "currency",
 ]
 
+FUNDAMENTAL_COLUMNS = [
+    ("cik", "TEXT"), ("total_assets", "REAL"), ("revenue", "REAL"), ("total_debt", "REAL"),
+    ("debt_to_assets", "REAL"), ("fundamentals_end", "TEXT"),
+    ("fundamentals_cik", "TEXT"), ("fundamentals_source", "TEXT"),    # 'issuer', or 'parent' for a finance subsidiary
+]
+
 IG_MOODYS = {"aaa", "aa1", "aa2", "aa3", "a1", "a2", "a3", "baa1", "baa2", "baa3"}
 IG_SP = {"aaa", "aa+", "aa", "aa-", "a+", "a", "a-", "bbb+", "bbb", "bbb-"}
 
@@ -96,6 +102,11 @@ def connect():
     cols = {r[1] for r in conn.execute("PRAGMA table_info(tranches)")}
     if "currency" not in cols:
         conn.execute("ALTER TABLE tranches ADD COLUMN currency TEXT")
+    # Company size and leverage, from fundamentals.py (SEC XBRL financial statements)
+    deal_cols = {r[1] for r in conn.execute("PRAGMA table_info(deals)")}
+    for name, kind in FUNDAMENTAL_COLUMNS:
+        if name not in deal_cols:
+            conn.execute(f"ALTER TABLE deals ADD COLUMN {name} {kind}")
     return conn
 
 

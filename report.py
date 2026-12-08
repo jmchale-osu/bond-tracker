@@ -16,6 +16,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import db
+import recap as recap_mod
 import thesis
 from extras import CSS as EXTRAS_CSS
 
@@ -36,7 +37,8 @@ def collect(conn):
                COALESCE(d.trade_date, d.filing_date), d.url, d.bookrunners,
                d.ranking, d.guarantees, d.guarantor_note, d.change_of_control,
                d.change_of_control_price, d.coupon_step, d.coupon_step_note, d.sector, d.country,
-               m.fair_bps, m.residual_bps, t.currency, t.is_floating
+               m.fair_bps, m.residual_bps, t.currency, t.is_floating,
+               d.total_assets, d.debt_to_assets, d.fundamentals_end, d.fundamentals_source
         FROM tranches t JOIN deals d ON d.accession = t.accession
         LEFT JOIN model_bonds m ON m.bond_key = t.bond_key
         WHERE COALESCE(d.trade_date, d.filing_date) IS NOT NULL
@@ -46,7 +48,7 @@ def collect(conn):
             "yield", "price", "grade", "bucket", "moodys", "sp", "check", "proceeds",
             "quote", "priced", "url", "banks",
             "rank", "guar", "guarnote", "coc", "cocpx", "step", "stepnote", "sector", "country",
-            "fair", "resid", "ccy", "frn"]
+            "fair", "resid", "ccy", "frn", "assets", "lev", "fyend", "fsrc"]
     return [dict(zip(keys, r)) for r in rows]
 
 
@@ -266,6 +268,8 @@ line-height:1.4;padding:7px 10px;border-radius:7px;transform:translate(-50%,-125
 .stab th.n,.stab td.n{text-align:right}
 .stab tr.first td{border-top:1px solid var(--line)}
 .stab .nn{color:var(--ink3);font-size:12px}
+.recap p{font-size:16px;line-height:1.65;color:var(--ink);margin:0 0 12px}
+.recap .stamp{font-size:12px;color:var(--ink3);border-top:1px solid var(--line);padding-top:10px;margin:14px 0 0}
 .steps{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}
 .steps td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 .steps td:first-child{font-weight:600;color:var(--ink);white-space:nowrap}
@@ -582,10 +586,12 @@ function detailRow(b){
     b.step?`Coupon step: ${esc(b.stepnote||'yes')}`:null,
     b.sector?`Sector: ${esc(b.sector)}`:null, b.country?`Domicile: ${esc(b.country)}`:null].filter(Boolean).join(' · ');
   const structure=sbits?`<br><b>Structure</b> · ${sbits}`:'';
+  const company=b.assets?`<br><b>Company</b> · Total assets ${money(b.assets)}`+
+    (b.lev!=null?` · debt ${Math.round(b.lev*100)}% of assets`:'')+(b.fyend?` (fiscal year to ${b.fyend})`:'')+(b.fsrc==='parent'?' · guarantor parent\'s statements':''):'';
   const quote=b.quote?`<br><em>"${esc(b.quote)}"</em>`:'';
   const flag=b.check==='MISMATCH'?'<br><span class="flag">Pricing math did not reconcile: flagged, not discarded.</span>':'';
   const link=b.url?`<br><a href="${esc(b.url)}" target="_blank" rel="noopener">Source filing on EDGAR</a>`:'';
-  return `<tr class="detail"><td colspan="11">${bits}${structure}${quote}${flag}${link}</td></tr>`;
+  return `<tr class="detail"><td colspan="11">${bits}${structure}${company}${quote}${flag}${link}</td></tr>`;
 }
 function initDeals(){
   render=()=>{
@@ -785,7 +791,23 @@ def macro_tiles(m):
     return "".join(tiles)
 
 
-def market_page(bonds, checks, span, macro):
+def recap_section(r):
+    if not r:
+        return ""
+    paras = "".join(f"<p>{esc_html(p)}</p>" for p in r["paragraphs"])
+    return f"""
+  <h2 id="week">{esc_html(r["title"])}</h2>
+  <div class="panel recap">{paras}<p class="stamp">Written by <code>recap.py</code> from the filings and FRED,
+  by rules rather than a language model, so the same data always gives the same words. It is also posted
+  each Monday as an issue on the GitHub repository; watch the repository to get it by email.</p></div>"""
+
+
+def esc_html(x):
+    import html
+    return html.escape(str(x if x is not None else ""))
+
+
+def market_page(bonds, checks, span, macro, recap=None):
     checked = checks.get("OK", 0) + checks.get("MISMATCH", 0)
     body = f"""
 <header class="page col">
@@ -802,6 +824,7 @@ def market_page(bonds, checks, span, macro):
   </div>
 </header>
 <main class="wide">
+  {recap_section(recap)}
   <div class="controls">{fbtn('proceeds', 'all', 'Any use', True)}
     {fbtn('proceeds', 'acquisition', 'Acquisition')}{fbtn('proceeds', 'refinancing', 'Refinancing')}
     {fbtn('proceeds', 'other', 'Other')}{TENOR}<span id="weekchip"></span></div>
@@ -858,6 +881,8 @@ TERM_LABELS = [
     ("rating_at_bbb", "Rating one notch lower", "around BBB"),
     ("maturity_at_10y", "Twice the maturity", "around 10 years"),
     ("log_size", "Deal size", "per doubling of size", 0.693),
+    ("log_assets", "Company size", "per doubling of total assets", 0.693),
+    ("leverage", "Book leverage", "per 10 points of debt to assets", 0.1),
     ("foreign", "Issuer based outside the US", ""),
     ("issuer_history", "Issuer's past deals", "per 1 bp they came wide"),
     ("sub", "Subordinated", ""), ("secured", "Secured or first mortgage", ""),
@@ -878,12 +903,13 @@ def model_page(m):
         rows = ""
         for key, label, unit, *scale in TERM_LABELS:
             t = m["terms"].get(key)
-            if not t:
+            if not t or not t["bonds"]:          # e.g. company size before fundamentals.py has run
                 continue
             k = scale[0] if scale else 1
             est, lo, hi = t["estimate"] * k, t["lo"] * k, t["hi"] * k
             fmt = (lambda v: f"{v:+.2f}") if key in ("index_oas", "issuer_history") else (lambda v: f"{v:+.0f}")
-            n = f"{t['bonds']:,} bonds, {t['issuers']} issuers" if key in ("foreign", "sub", "secured", "coc", "step", "acq") else ""
+            n = (f"{t['bonds']:,} bonds, {t['issuers']} issuers"
+                 if key in ("foreign", "sub", "secured", "coc", "step", "acq", "log_assets", "leverage") else "")
             rows += (f"<tr><td>{label}</td><td class='n'><b>{fmt(est)}</b></td><td class='n'>{fmt(lo)} to {fmt(hi)}</td>"
                      f"<td class='hide-s'>{unit}</td><td class='hide-s'>{n}</td></tr>")
     return shell("model.html", "model", "Model · New Issue Credit Tracker",
@@ -981,7 +1007,13 @@ def method_page(bonds, checks, ranked):
     <li>Index spreads are matched by rating category, not exact notch, and do not adjust for sector or call features.</li>
     <li>Covenants are not assigned at random: issuers offer protection when buyers ask for it, so a feature's
     premium partly reflects the kind of company that offers it.</li>
-    <li>Filings do not disclose order books, price talk or the new issue concession.</li>
+    <li>Filings do not disclose order books, price talk or the new issue concession. The true concession needs
+    the issuer's bonds already trading, and post-issue performance needs secondary prices. Both live in FINRA's
+    TRACE, whose free public data may not be collected by a program or republished, so the tracker leaves them out.
+    The fair value model's miss on each bond is the closest stand-in the filings allow.</li>
+    <li>Company size and leverage come from the latest annual report filed before each bond priced. Finance
+    subsidiaries that file no statements of their own, and foreign issuers reporting in other currencies, are
+    left blank.</li>
     <li>The timing test uses scheduled dates, not surprises: a CPI report that matches forecasts counts the same as one
     that shocks the market. Issuers also choose when to come, so the bonds priced on data days are not a random sample.</li>
     <li>{ranked} of {len(bonds)} tranches have a stated ranking. {checks.get('MISMATCH', 0)} failed the pricing
@@ -1011,14 +1043,24 @@ def method_page(bonds, checks, ranked):
     bond's is to Bunds.</td></tr>
     <tr><td>Macro</td><td><code>macro.py</code> pulls inflation, jobs and the fed funds target from FRED, Fed decision days from
     federalreserve.gov and CPI and jobs report dates from ALFRED.</td></tr>
-    <tr><td>Test</td><td><code>thesis.py</code> runs the matched comparisons and resampling behind the scorecard.</td></tr>
-    <tr><td>Model</td><td><code>model.py</code> fits the fair value regression each week on earlier deals only and scores
-    the new ones.</td></tr>
+    <tr><td>Company</td><td><code>fundamentals.py</code> reads total assets, revenue and debt from the XBRL financial
+    statements companies file with the SEC, as of the last annual report before each bond priced, for company size
+    and book leverage (debt over assets).</td></tr>
+    <tr><td>Recap</td><td><code>recap.py</code> writes the week's recap from the database by rules and the weekly run
+    posts it as a GitHub issue, which emails anyone watching the repository.</td></tr>
     <tr><td>Publish</td><td><code>report.py</code> builds this site.</td></tr>
   </table>
 </main>"""
     return shell("method.html", "method", "Method · New Issue Credit Tracker",
                  "How the new issue credit tracker reads SEC filings and tests its thesis.", body)
+
+
+def recap_of(conn):
+    try:
+        return recap_mod.compose(conn, recap_mod.last_full_week())
+    except Exception as e:
+        print(f"  recap skipped: {e}")
+        return None
 
 
 def build():
@@ -1052,7 +1094,7 @@ def build():
         "index.html": thesis_page(card, bonds),
         "evidence.html": evidence_page(card, bonds),
         "model.html": model_page(model),
-        "market.html": market_page(bonds, checks, span, macro),
+        "market.html": market_page(bonds, checks, span, macro, recap_of(conn)),
         "deals.html": deals_page(bonds),
         "method.html": method_page(bonds, checks, ranked),
     }

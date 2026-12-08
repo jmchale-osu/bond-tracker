@@ -6,7 +6,8 @@ rule-based parser, scores every bond against a fair value model out of sample, a
 whether ranking, collateral, change of control puts, coupon steps and use of proceeds show
 up in new issue spreads.
 
-Free to run: no API keys. Every source is public (SEC EDGAR, FRED, the Federal Reserve).
+Free to run: no API keys. Every source is public (SEC EDGAR and its XBRL financial statements, FRED,
+the Federal Reserve).
 
 **Live site: https://jmchale-osu.github.io/bond-tracker/**
 
@@ -15,7 +16,7 @@ Free to run: no API keys. Every source is public (SEC EDGAR, FRED, the Federal R
 | Thesis | The claim, a scorecard of five sub-claims with verdicts, and the chart that tests them |
 | Evidence | Every bond behind each claim, what each term means, robustness checks |
 | Model | Fair value model: out-of-sample error vs a baseline, bonds that came wide or inside, what moves spreads |
-| Market | Weekly issuance, index spreads, the macro backdrop, cheap or rich by tenor |
+| Market | The week's recap, weekly issuance, index spreads, the macro backdrop, cheap or rich by tenor |
 | Deals | Every tranche with its CUSIP, searchable, each linked to its filing |
 | Method | How the thesis is measured, limits, how it is built |
 
@@ -32,9 +33,11 @@ Free to run: no API keys. Every source is public (SEC EDGAR, FRED, the Federal R
 | Proceeds | `proceeds.py`, `rules.py` | Use of proceeds: named acquisition, named debt to repay, or general corporate purposes |
 | Enrich | `fred.py`, `enrich.py` | Index spreads and the Treasury curve from FRED; spread vs index for US dollar fixed rate bonds |
 | Macro | `macro.py` | Inflation, jobs, the fed funds target, Fed decision and CPI and jobs report dates |
+| Company | `fundamentals.py` | Total assets, revenue, debt and book leverage from SEC XBRL, as of the last annual report before each bond priced |
 | Clean | `dedupe.py` | A bond filed twice counts once (CUSIP, or issuer + coupon + maturity) |
 | Model | `model.py` | Ridge regression refit weekly on earlier deals only; scores each new bond out of sample |
 | Test | `thesis.py` | Matched comparisons (same issuer and day, else same rating and maturity), resampled by issuer |
+| Recap | `recap.py` | The week's recap, written by rules; the weekly run posts it as a GitHub issue |
 | Publish | `report.py` | Builds the six-page site into `site/` |
 
 `python parse_fwp.py --check` scores the parser against 215 bonds extracted earlier by an LLM
@@ -81,6 +84,12 @@ non-dollar bonds (spread to Bunds or gilts) are kept out of the index comparison
 
 Registered deals only, so most 144A high yield is out of scope. Index spreads are
 option-adjusted and matched by rating category, so the comparison is directional.
-Filings do not disclose order books, price talk or new issue concession.
+Filings do not disclose order books, price talk or new issue concession. Secondary prices (FINRA TRACE)
+are left out: FINRA's free public data may not be collected by a program or republished.
+
+## Weekly email
+
+Each Monday the workflow posts the recap as an issue. GitHub emails new issues to anyone
+watching the repository: click **Watch** on the repo (All Activity, or Custom with Issues) to get it.
 
 Not investment advice.

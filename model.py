@@ -45,13 +45,15 @@ def load(conn):
     rows = conn.execute("""
         SELECT t.bond_key, d.issuer, t.spread_bps, t.rating_moodys, t.rating_sp, t.maturity_date,
                t.principal_usd, COALESCE(d.trade_date, d.filing_date), d.ranking, d.change_of_control,
-               d.coupon_step, d.use_of_proceeds, d.sector, d.country, t.grade
+               d.coupon_step, d.use_of_proceeds, d.sector, d.country, t.grade,
+               d.total_assets, d.debt_to_assets
         FROM tranches t JOIN deals d ON d.accession = t.accession
         WHERE t.spread_bps IS NOT NULL AND COALESCE(t.is_floating, 0) = 0
           AND COALESCE(t.currency, 'USD') = 'USD' AND COALESCE(t.math_check, '') <> 'computed'
     """).fetchall()
     bonds = []
-    for key, issuer, spread, moodys, sp, maturity, size, priced, rank, coc, step, uop, sector, country, grade in rows:
+    for (key, issuer, spread, moodys, sp, maturity, size, priced, rank, coc, step, uop, sector, country, grade,
+         assets, leverage) in rows:
         n = notch(moodys, sp)
         if n is None or not maturity or not priced:
             continue
@@ -72,8 +74,24 @@ def load(conn):
             "secured": int(rank in ("senior_secured", "first_mortgage")),
             "coc": int(bool(coc)), "step": int(bool(step)), "acq": int(uop == "acquisition"),
             "sector": sector or "", "foreign": int(bool(country) and country != "US"),
+            "assets": assets if assets and assets > 0 else None,
+            "leverage": min(leverage, 1.5) if leverage is not None and leverage >= 0 else None,
         })
+    fill_fundamentals(bonds)
     return bonds
+
+
+def fill_fundamentals(bonds):
+    """Company size (log total assets) and book leverage, from fundamentals.py. A bond whose issuer
+    files no statements of its own gets the sample median and a flag, so the model can tell."""
+    sizes = [math.log(b["assets"] / 1e9) for b in bonds if b["assets"]]
+    levs = [b["leverage"] for b in bonds if b["leverage"] is not None]
+    mid_size = float(np.median(sizes)) if sizes else 0.0
+    mid_lev = float(np.median(levs)) if levs else 0.0
+    for b in bonds:
+        b["no_financials"] = int(b["assets"] is None)
+        b["log_assets"] = math.log(b["assets"] / 1e9) if b["assets"] else mid_size
+        b["lev"] = b["leverage"] if b["leverage"] is not None else mid_lev
 
 
 def issuer_history(bonds):
@@ -95,12 +113,12 @@ def features(b):
     """One row of the design matrix. Names line up with NAMES."""
     ly = math.log(b["years"])
     return ([1.0, b["oas"], b["notch"], b["notch"] ** 2 / 10, ly, ly * ly, math.log(b["size"] / 1e9), b["foreign"],
-             b["has_history"], b["history"]]
+             b["has_history"], b["history"], b["log_assets"], b["lev"], b["no_financials"]]
             + [b[c] for c in CLAIMS] + [int(b["sector"] == s) for s in SECTORS])
 
 
 NAMES = (["intercept", "index_oas", "notch", "notch_sq", "log_years", "log_years_sq", "log_size", "foreign",
-          "has_history", "issuer_history"]
+          "has_history", "issuer_history", "log_assets", "leverage", "no_financials"]
          + list(CLAIMS) + [f"sector_{s}" for s in SECTORS])
 
 
@@ -176,7 +194,9 @@ def main():
     for j, name in enumerate(NAMES):
         if name == "intercept":
             continue
-        with_it = [b for b in bonds if features(b)[j]] if name in CLAIMS or name.startswith("sector_") or name == "foreign" else bonds
+        with_it = ([b for b in bonds if features(b)[j]] if name in CLAIMS or name.startswith("sector_")
+                   or name in ("foreign", "no_financials")
+                   else [b for b in bonds if not b["no_financials"]] if name in ("log_assets", "leverage") else bonds)
         lo, hi = np.percentile(draws[:, j], [5, 95])
         conn.execute("INSERT INTO model_terms VALUES (?,?,?,?,?,?)",
                      (name, round(float(coef[j]), 2), round(float(lo), 2), round(float(hi), 2),

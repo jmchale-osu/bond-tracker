@@ -1,4 +1,4 @@
-## Week of Dec 14, 2026: no registered deals
+## Week of Dec 21, 2026: no registered deals
 
 No registered corporate bonds priced this week in the filings read so far.
 

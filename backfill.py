@@ -33,16 +33,20 @@ SOVEREIGNS = re.compile(r"government of|republic of|kingdom of|\bkfw\b|developme
                         r"united mexican|state of israel", re.I)
 
 
+RETRY_WAITS = [3, 10, 30, 60, 90]       # seconds; EDGAR search has short outages (HTTP 500s)
+
+
 def fetch_json(url):
     req = urllib.request.Request(url, headers={"User-Agent": db.SEC_IDENTITY})
-    for attempt in range(4):
+    for wait in RETRY_WAITS + [None]:
         try:
             with urllib.request.urlopen(req, timeout=60) as r:
                 return json.load(r)
-        except Exception:
-            if attempt == 3:
+        except Exception as e:
+            if wait is None:
                 raise
-            time.sleep(2 + 3 * attempt)
+            print(f"  EDGAR search: {e}; retrying in {wait}s", flush=True)
+            time.sleep(wait)
 
 
 def search(phrase, start, end):

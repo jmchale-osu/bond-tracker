@@ -13,6 +13,7 @@ No API key needed. Each source is fetched on its own, so one failing leaves the 
 """
 import re
 import sqlite3
+import time
 import urllib.request
 from datetime import date
 
@@ -71,7 +72,21 @@ def fomc_days(html):
 
 
 def release_days(rid):
-    return re.findall(r"^(\d{4}-\d\d-\d\d)\s*$", get(f"https://alfred.stlouisfed.org/release/downloaddates?rid={rid}&ff=txt"), re.M)
+    """Release days from ALFRED. It started timing out on macro.get()'s User-Agent in Dec 2026, so this
+    asks the way fred.fetch() does (which kept working), and tries more than once."""
+    url = f"https://alfred.stlouisfed.org/release/downloaddates?rid={rid}&ff=txt"
+    for wait in (5, 20, None):
+        try:
+            with urllib.request.urlopen(url, timeout=30) as r:
+                text = r.read().decode("utf-8", "replace")
+            days = re.findall(r"^(\d{4}-\d\d-\d\d)\s*$", text, re.M)
+            if not days:
+                raise ValueError("no release days in the response")
+            return days
+        except Exception:
+            if wait is None:
+                raise
+            time.sleep(wait)
 
 
 def main():

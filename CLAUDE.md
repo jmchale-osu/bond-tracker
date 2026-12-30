@@ -15,14 +15,15 @@ New-issue investment-grade bond tracker. A resume project for James (recruiting 
 - The workflow runs Mondays 13:00 UTC, on demand (`gh workflow run "Weekly update" -R jmchale-osu/bond-tracker`), and republishes on any push that touches `site/`.
 
 ## Pipeline (`python weekly.py`, or `--dry-run`)
-backfill.py → fred.py → macro.py → prospectus_deals.py → proceeds.py → structure.py → issuer_info.py → parents.py* → dedupe.py → enrich.py → model.py → recap.py → report.py
+backfill.py → fred.py → macro.py → prospectus_deals.py* → proceeds.py → structure.py → issuer_info.py → parents.py* → dedupe.py → enrich.py → model.py → recap.py → report.py
 - No paid APIs. Term sheets are found with EDGAR full-text search and read by `parse_fwp.py` (rules, no LLM). `python parse_fwp.py --check` scores it against the 215 LLM-extracted bonds; rerun it after changing the parser.
 - Use of proceeds and structure come from `rules.py`. Amazon, Oracle and Microsoft file no FWP: `prospectus_deals.py` computes their spreads from the filing fee table (math_check = 'computed', kept out of the index comparison).
 - SEC requests use `db.SEC_IDENTITY` as the User-Agent (SEC requires a contact). Keep requests under 10 a second.
 - Data: `data/bonds.db` (SQLite, committed). Raw HTML cache in `data/html/` (not committed). Index spreads and the Treasury curve are from FRED.
 - Only US dollar fixed rate bonds get a spread vs index (floaters are a spread to SOFR; euro bonds to Bunds).
 - `model.py`: ridge regression refit each week on earlier deals; tables model_bonds, model_weeks, model_terms.
-- `parents.py` (* optional step): parent company for finance subsidiaries (issuer files no 10-K/20-F/40-F → a
+- Steps marked * are optional: a failure prints a warning and the run carries on.
+- `parents.py`: parent company for finance subsidiaries (issuer files no 10-K/20-F/40-F → a
   co-registrant on the filing that does, else the "guaranteed by" name). Sets deals.parent_cik/parent_name; display
   and guarantees only, never the model or thesis. The Deals page shows the parent with "via <issuer>", and labels
   blank vs-index/vs-model cells (EUR/GBP: spread to Bunds/gilts; FRN: spread to SOFR).

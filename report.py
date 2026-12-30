@@ -676,7 +676,7 @@ def thesis_page(card, bonds):
     pills = "".join(f'<span class="pill big {cls[v]}">{n} {v.lower()}</span>' for v, n in counts.items() if n)
     body = f"""
 <header class="page col">
-  <p class="kicker">Thesis tracker · data through {card['as_of']}</p>
+  <p class="kicker">Thesis tracker · last checked {date.today().isoformat()} · newest rated bond {card['as_of']}</p>
   <h1>Does the bond market price what's in the prospectus?</h1>
   <p class="dek">A prospectus spells out where a bond ranks, what backs it and what protects its holders.
   If investors read it, those terms should show up in the spread. This tracker tests five of them against

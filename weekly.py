@@ -8,8 +8,8 @@ Runs every Monday on GitHub Actions (.github/workflows/weekly.yml), and works th
 locally. No API keys: every source is free (EDGAR, FRED, the Fed's calendar).
 Each step only does work that is missing, so a rerun is cheap. The search window
 reaches back a week past the newest deal in the database, so a missed week is caught up
-and filings that arrive late are not lost. Any failing step stops the run before the site
-is rebuilt.
+and filings that arrive late are not lost. A failing required step stops the run before
+the site is rebuilt; a failing optional step is skipped with a warning.
 """
 import subprocess
 import sys
@@ -36,7 +36,8 @@ def run(*args, optional=False):
     print(f"\n=== {' '.join(args)}", flush=True)
     done = subprocess.run([sys.executable, *args], cwd=HERE, check=not optional)
     if optional and done.returncode:
-        print(f"WARNING: {args[0]} failed (exit {done.returncode}); continuing without it", flush=True)
+        # "::warning::" makes GitHub Actions show it on the run's summary page
+        print(f"::warning::{args[0]} failed (exit {done.returncode}); continuing without it", flush=True)
 
 
 def main():
@@ -47,7 +48,7 @@ def main():
     run("backfill.py", str(days))       # new term sheets, read by the rule-based parser
     run("fred.py")                      # index spreads and the Treasury curve
     run("macro.py")                     # inflation, jobs, the Fed's rate, and data release days
-    run("prospectus_deals.py")          # issuers that file only a prospectus (Amazon, Oracle, Microsoft)
+    run("prospectus_deals.py", optional=True)   # Amazon, Oracle, Microsoft; looks back 30 days, so the next run catches up
     run("proceeds.py")                  # use of proceeds, for deals missing it
     run("structure.py")                 # ranking, guarantees, CoC, coupon steps, for deals missing them
     run("issuer_info.py")               # sector and domicile from EDGAR
